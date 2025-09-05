@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Family Hub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --green: #39FF14; /* luminous green */
+      --blue: #1E90FF;  /* luminous blue */
+    }
+    .bg-lum-green { background-color: var(--green); }
+    .bg-lum-blue { background-color: var(--blue); }
+    .text-lum-green { color: var(--green); }
+    .text-lum-blue { color: var(--blue); }
+  </style>
+</head>
+<body class="bg-gray-100 text-gray-900">
+
+  <!-- Header -->
+  <header class="bg-lum-blue text-white shadow-md">
+    <div class="container mx-auto px-6 py-4 flex justify-between items-center">
+      <h1 class="text-2xl font-bold">🌟 Family Hub</h1>
+      <nav class="space-x-4">
+        <a href="#" class="hover:text-lum-green">Home</a>
+        <a href="#gallery" class="hover:text-lum-green">Gallery</a>
+        <a href="#articles" class="hover:text-lum-green">Articles</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <section class="bg-lum-green text-white py-20 text-center">
+    <h2 class="text-4xl md:text-6xl font-bold">Welcome to Our Family Website</h2>
+    <p class="mt-4 text-lg md:text-2xl">Sharing memories, stories, and love 💙💚</p>
+  </section>
+
+  <!-- Gallery Section -->
+  <section id="gallery" class="container mx-auto px-6 py-12">
+    <h3 class="text-3xl font-bold text-lum-blue mb-6">📸 Family Gallery</h3>
+    <form method="POST" enctype="multipart/form-data" class="mb-6 bg-white p-4 rounded shadow-md">
+      {% csrf_token %}
+      <div id="img-errors"></div>
+      {{ gallery_form.as_p }}
+      <button type="submit" name="upload_image"
+        class="bg-lum-blue text-white px-4 py-2 rounded shadow hover:bg-lum-green transition">Upload Image</button>
+    </form>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+      {% for img in images %}
+      <div class="rounded overflow-hidden shadow-lg hover:scale-105 transform transition">
+        <img src="{{ img.image.url }}" class="w-full h-56 object-cover">
+        <div class="p-2 text-center">
+          <p class="text-gray-800 font-medium">{{ img.caption }}</p>
+        </div>
+      </div>
+      {% empty %}
+      <p class="text-gray-500 text-center col-span-full">No images yet. Upload one!</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- Articles Section -->
+  <section id="articles" class="container mx-auto px-6 py-12">
+    <h3 class="text-3xl font-bold text-lum-blue mb-6">📝 Family Articles</h3>
+    <form method="POST" class="mb-6 bg-white p-4 rounded shadow-md">
+      {% csrf_token %}
+      <div id="article-errors"></div>
+      {{ article_form.as_p }}
+      <button type="submit" name="upload_article"
+        class="bg-lum-green text-white px-4 py-2 rounded shadow hover:bg-lum-blue transition">Post Article</button>
+    </form>
+
+    <div class="space-y-6">
+      {% for article in articles %}
+      <div class="p-4 bg-white shadow-md rounded hover:shadow-lg transition">
+        <h4 class="text-xl font-semibold text-lum-green">{{ article.title }}</h4>
+        <p class="mt-2 text-gray-700">{{ article.content }}</p>
+        <span class="text-sm text-gray-500">{{ article.created_at|date:"M d, Y H:i" }}</span>
+      </div>
+      {% empty %}
+      <p class="text-gray-500 text-center">No articles yet. Post one!</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="bg-gray-900 text-white text-center py-6 mt-12">
+    <p>&copy; 2025 Family Hub. Built with 💙💚</p>
+  </footer>
+
+  <!-- AJAX + JSON Handling -->
+  <script>
+    document.addEventListener("DOMContentLoaded", function() {
+      function displayErrors(container, errors) {
+        container.innerHTML = "";
+        for (let field in errors) {
+          errors[field].forEach(msg => {
+            const p = document.createElement("p");
+            p.classList.add("text-red-500", "text-sm");
+            p.textContent = msg;
+            container.appendChild(p);
+          });
+        }
+      }
+
+      // Image form
+      const imgForm = document.querySelector("form [name='upload_image']").closest("form");
+      const imgErrorContainer = document.querySelector("#img-errors");
+
+      imgForm.addEventListener("submit", async function(e) {
+        e.preventDefault();
+        imgErrorContainer.innerHTML = "";
+        const formData = new FormData(imgForm);
+
+        const response = await fetch("", {
+          method: "POST",
+          body: formData,
+          headers: { "X-Requested-With": "XMLHttpRequest" }
+        });
+
+        const data = await response.json();
+        if (data.success) {
+          const galleryGrid = document.querySelector("#gallery .grid");
+          galleryGrid.insertAdjacentHTML("afterbegin", `
+            <div class="rounded overflow-hidden shadow-lg hover:scale-105 transform transition">
+              <img src="${data.image_url}" class="w-full h-56 object-cover">
+              <div class="p-2 text-center">
+                <p class="text-gray-800 font-medium">${data.caption}</p>
+              </div>
+            </div>
+          `);
+          imgForm.reset();
+        } else {
+          displayErrors(imgErrorContainer, data.errors);
+        }
+      });
+
+      // Article form
+      const articleForm = document.querySelector("form [name='upload_article']").closest("form");
+      const articleErrorContainer = document.querySelector("#article-errors");
+
+      articleForm.addEventListener("submit", async function(e) {
+        e.preventDefault();
+        articleErrorContainer.innerHTML = "";
+        const formData = new FormData(articleForm);
+
+        const response = await fetch("", {
+          method: "POST",
+          body: formData,
+          headers: { "X-Requested-With": "XMLHttpRequest" }
+        });
+
+        const data = await response.json();
+        if (data.success) {
+          const articleList = document.querySelector("#articles .space-y-6");
+          articleList.insertAdjacentHTML("afterbegin", `
+            <div class="p-4 bg-white shadow-md rounded hover:shadow-lg transition">
+              <h4 class="text-xl font-semibold text-lum-green">${data.title}</h4>
+              <p class="mt-2 text-gray-700">${data.content}</p>
+              <span class="text-sm text-gray-500">${data.created_at}</span>
+            </div>
+          `);
+          articleForm.reset();
+        } else {
+          displayErrors(articleErrorContainer, data.errors);
+        }
+      });
+    });
+  </script>
+
+</body>
+</html>
+
